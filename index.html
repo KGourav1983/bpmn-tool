@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BPMN Studio — Diagram Editor</title>
+<link rel="stylesheet" href="styles.css">
+<!-- jsPDF is optional: used for higher-quality PDF export. If it fails to
+     load (e.g. offline), Export.js falls back to a print-to-PDF flow. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+</head>
+<body>
+<div id="app" class="app">
+
+  <!-- ============================= TOP TOOLBAR ============================= -->
+  <header class="toolbar" role="toolbar" aria-label="Main toolbar">
+    <div class="toolbar-brand">
+      <svg viewBox="0 0 24 24" class="brand-icon" aria-hidden="true">
+        <circle cx="4" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <rect x="10" y="8" width="8" height="8" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+        <path d="M18 12h3M7 12h3" stroke="currentColor" stroke-width="1.6"/>
+      </svg>
+      <span>BPMN Studio</span>
+    </div>
+
+    <div class="toolbar-group">
+      <button class="tbtn" data-action="new" title="New diagram">New</button>
+      <button class="tbtn" data-action="open" title="Open JSON (Ctrl+O)">Open</button>
+      <button class="tbtn" data-action="save" title="Save as JSON (Ctrl+S)">Save</button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <div class="toolbar-group">
+      <button class="tbtn" data-action="undo" title="Undo (Ctrl+Z)">↶ Undo</button>
+      <button class="tbtn" data-action="redo" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <div class="toolbar-group">
+      <button class="tbtn" data-action="cut" title="Cut (Ctrl+X)">Cut</button>
+      <button class="tbtn" data-action="copy" title="Copy (Ctrl+C)">Copy</button>
+      <button class="tbtn" data-action="paste" title="Paste (Ctrl+V)">Paste</button>
+      <button class="tbtn" data-action="duplicate" title="Duplicate (Ctrl+D)">Duplicate</button>
+      <button class="tbtn" data-action="delete" title="Delete (Del)">Delete</button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <div class="toolbar-group">
+      <button class="tbtn" data-tool="select" title="Select tool">↖ Select</button>
+      <button class="tbtn" data-tool="pan" title="Pan tool">✋ Pan</button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <div class="toolbar-group">
+      <button class="tbtn" data-action="zoomOut" title="Zoom out (Ctrl+-)">−</button>
+      <span class="zoom-readout" id="zoomReadout">100%</span>
+      <button class="tbtn" data-action="zoomIn" title="Zoom in (Ctrl++)">+</button>
+      <button class="tbtn" data-action="zoomFit" title="Fit to screen (Ctrl+0)">Fit</button>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <div class="toolbar-group">
+      <label class="tbtn tbtn-toggle"><input type="checkbox" id="toggleGrid" checked> Grid</label>
+      <label class="tbtn tbtn-toggle"><input type="checkbox" id="toggleSnap" checked> Snap</label>
+    </div>
+
+    <div class="toolbar-sep"></div>
+
+    <div class="toolbar-group toolbar-export">
+      <button class="tbtn" data-action="exportPNG" title="Export as PNG">Export PNG</button>
+      <button class="tbtn" data-action="exportSVG" title="Export as SVG">Export SVG</button>
+      <button class="tbtn" data-action="exportPDF" title="Export as PDF">Export PDF</button>
+      <button class="tbtn" data-action="print" title="Print diagram">Print</button>
+    </div>
+
+    <div class="toolbar-spacer"></div>
+
+    <div class="toolbar-group">
+      <label class="tbtn tbtn-toggle"><input type="checkbox" id="toggleDark"> Dark mode</label>
+      <button class="tbtn" data-action="help" title="Keyboard shortcuts">Help</button>
+    </div>
+  </header>
+
+  <!-- ============================== MAIN BODY =============================== -->
+  <div class="body">
+
+    <!-- LEFT: Toolbox -->
+    <aside class="sidebar sidebar-left" aria-label="Element toolbox">
+      <div id="toolbox" class="toolbox"></div>
+    </aside>
+
+    <!-- CENTER: Canvas -->
+    <main class="canvas-wrap">
+      <div id="canvasContainer" class="canvas-container" data-tool="select"></div>
+      <div class="canvas-hint" id="canvasHint"></div>
+    </main>
+
+    <!-- RIGHT: Properties -->
+    <aside class="sidebar sidebar-right" aria-label="Properties panel">
+      <h2 class="sidebar-title">Properties</h2>
+      <div id="properties" class="properties"></div>
+    </aside>
+
+  </div>
+
+  <footer class="statusbar">
+    <span id="statusMessage">Ready</span>
+    <span class="statusbar-spacer"></span>
+    <span id="elementCount">0 elements · 0 connections</span>
+  </footer>
+</div>
+
+<!-- Inline label editor overlay (positioned over the SVG on double-click) -->
+<div id="labelEditorOverlay" class="label-editor-overlay" style="display:none;">
+  <textarea id="labelEditorInput" class="label-editor-input"></textarea>
+</div>
+
+<!-- Help / shortcuts modal -->
+<div id="helpModal" class="modal" style="display:none;">
+  <div class="modal-panel">
+    <div class="modal-header">
+      <h2>Keyboard shortcuts</h2>
+      <button class="modal-close" id="helpClose" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body" id="helpBody"></div>
+  </div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
