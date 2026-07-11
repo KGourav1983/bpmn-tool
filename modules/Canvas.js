@@ -99,6 +99,44 @@ export class Canvas {
     this.container.dataset.tool = tool.split(':')[0];
   }
 
+  /**
+   * Start a connection drag from an external trigger (the ContextPad's
+   * connect handle) rather than from a canvas mousedown. Subsequent
+   * window-level mousemove/mouseup (already bound in _bindEvents) drive the
+   * rest of the interaction identically to a canvas-originated drag.
+   */
+  beginConnectDrag(sourceId, type = 'sequence-flow') {
+    this.tool = `connect:${type}`;
+    this.container.dataset.tool = 'connect';
+    this.pendingConnectSource = sourceId;
+    this._drag = { mode: 'connect', sourceId, type };
+    this.setSelection([sourceId]);
+  }
+
+  /** Topmost node whose bounding box contains the given canvas-space point, or null. */
+  _nodeAtPoint(pt) {
+    for (let i = this.diagram.elements.length - 1; i >= 0; i--) {
+      const el = this.diagram.elements[i];
+      if (el.category === 'pool') continue; // pools sit behind everything; don't let them steal drops
+      if (pt.x >= el.x && pt.x <= el.x + el.w && pt.y >= el.y && pt.y <= el.y + el.h) return el.id;
+    }
+    // fall back to pools if nothing else matched
+    for (let i = this.diagram.elements.length - 1; i >= 0; i--) {
+      const el = this.diagram.elements[i];
+      if (el.category !== 'pool') continue;
+      if (pt.x >= el.x && pt.x <= el.x + el.w && pt.y >= el.y && pt.y <= el.y + el.h) return el.id;
+    }
+    return null;
+  }
+
+  /** The single selected BpmnElement, or null (used by the ContextPad to anchor itself). */
+  getSingleSelectedElement() {
+    const items = this.getSelectedItems();
+    return items.length === 1 && items[0] instanceof BpmnElement ? items[0] : null;
+  }
+
+  get isDragging() { return !!this._drag; }
+
   addElementAt(type, x, y) {
     const def = ELEMENT_DEFAULTS[type];
     const el = new BpmnElement(type, this.snap(x - def.w / 2), this.snap(y - def.h / 2));
@@ -165,6 +203,7 @@ export class Canvas {
   _applyViewportTransform() {
     this.viewport.setAttribute('transform', `translate(${this.pan.x},${this.pan.y}) scale(${this.zoom})`);
     this.callbacks.onZoomChange?.(this.zoom);
+    this.callbacks.onNeedsReposition?.();
     this._renderGrid();
   }
 
@@ -175,6 +214,7 @@ export class Canvas {
     this._renderNodes();
     this._renderSelection();
     this._applyViewportTransform();
+    this.callbacks.onNeedsReposition?.();
   }
 
   _renderGrid() {
@@ -226,10 +266,17 @@ export class Canvas {
     }
   }
 
-  _edgeAnchor(from, to) {
-    // Straight-line intersection with the rectangle bounds of `from`, pointed at `to`.
+  /**
+   * Straight-line intersection with the rectangle bounds of `from`, pointed
+   * at `toPoint`. `toPoint` is always a plain {x, y} - callers that want to
+   * point at another element must pass its center explicitly (e.g.
+   * {x: el.cx, y: el.cy}). This keeps the math correct whether the target
+   * is a real node or just the live mouse position while drawing a
+   * connection.
+   */
+  _edgeAnchor(from, toPoint) {
     const cx = from.cx, cy = from.cy;
-    const dx = to.cx - cx, dy = to.cy - cy;
+    const dx = toPoint.x - cx, dy = toPoint.y - cy;
     if (dx === 0 && dy === 0) return { x: cx, y: cy };
     const hw = from.w / 2, hh = from.h / 2;
     const scale = 1 / Math.max(Math.abs(dx) / hw, Math.abs(dy) / hh);
@@ -237,8 +284,8 @@ export class Canvas {
   }
 
   _buildConnectionGroup(c, src, tgt) {
-    const p1 = this._edgeAnchor(src, tgt);
-    const p2 = this._edgeAnchor(tgt, src);
+    const p1 = this._edgeAnchor(src, { x: tgt.cx, y: tgt.cy });
+    const p2 = this._edgeAnchor(tgt, { x: src.cx, y: src.cy });
     const g = svgEl('g', { class: 'connection', 'data-id': c.id });
     const marker = c.style.arrow === 'solid' ? 'url(#arrow-solid)' : c.style.arrow === 'open' ? 'url(#arrow-open)' : null;
     const line = svgEl('line', {
@@ -280,7 +327,7 @@ export class Canvas {
   _renderConnectionSelection(c) {
     const src = this.diagram.findElement(c.sourceId), tgt = this.diagram.findElement(c.targetId);
     if (!src || !tgt) return;
-    const p1 = this._edgeAnchor(src, tgt), p2 = this._edgeAnchor(tgt, src);
+    const p1 = this._edgeAnchor(src, { x: tgt.cx, y: tgt.cy }), p2 = this._edgeAnchor(tgt, { x: src.cx, y: src.cy });
     this.overlayLayer.appendChild(svgEl('line', { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: 'var(--accent)', 'stroke-width': 4, opacity: 0.35 }));
   }
 
@@ -353,6 +400,10 @@ export class Canvas {
       return;
     }
     const d = this._drag;
+    if (d.mode === 'connect') {
+      this._updateHoverPreview(e);
+      return;
+    }
     if (d.mode === 'pan') {
       this.pan.x = d.panStart.x + (e.clientX - d.startX);
       this.pan.y = d.panStart.y + (e.clientY - d.startY);
@@ -405,11 +456,30 @@ export class Canvas {
     }
   }
 
-  _onMouseUp() {
+  _onMouseUp(e) {
+    if (this._drag && this._drag.mode === 'connect') {
+      this._finishConnectDrag(e);
+    }
     if (this._drag && (this._drag.mode === 'move' || this._drag.mode === 'resize')) this._commit();
     if (this._drag && this._drag.mode === 'marquee') this._marqueeRect?.remove();
     this._renderGuides(null, null);
     this._drag = null;
+  }
+
+  _finishConnectDrag(e) {
+    const { sourceId, type } = this._drag;
+    const pt = this.screenToCanvas(e.clientX, e.clientY);
+    const targetId = this._nodeAtPoint(pt);
+    if (targetId && targetId !== sourceId) {
+      const conn = new BpmnConnection(type, sourceId, targetId);
+      this.diagram.addConnection(conn);
+      this.setSelection([conn.id]);
+      this._commit();
+    } else {
+      this.setSelection([sourceId]);
+    }
+    this.setTool('select');
+    this.render();
   }
 
   _alignmentSnap(el, nx, ny) {

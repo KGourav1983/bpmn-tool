@@ -14,6 +14,7 @@ import { History } from './modules/History.js';
 import { Storage } from './modules/Storage.js';
 import { Export } from './modules/Export.js';
 import { ContextMenu } from './modules/ContextMenu.js';
+import { ContextPad } from './modules/ContextPad.js';
 import { bindShortcuts, SHORTCUTS } from './modules/Shortcuts.js';
 import { BpmnElement, ELEMENT_LABELS } from './modules/Element.js';
 import { BpmnConnection } from './modules/Connection.js';
@@ -31,6 +32,7 @@ class App {
       onContextMenu: (x, y, items) => this._showContextMenu(x, y, items),
       onRequestEditLabel: (item, commit) => this._editLabel(item, commit),
       onZoomChange: (z) => this._updateZoomReadout(z),
+      onNeedsReposition: () => this._updateContextPad(),
     });
 
     this.toolbox = new Toolbox(document.getElementById('toolbox'), {
@@ -42,6 +44,11 @@ class App {
     });
 
     this.contextMenu = new ContextMenu();
+    this.contextPad = new ContextPad({
+      onConnectStart: (sourceId, type) => this.canvas.beginConnectDrag(sourceId, type),
+      onDuplicate: () => this.duplicate(),
+      onDelete: () => this.canvas.deleteSelection(),
+    });
 
     this._loadAutosaveOrSample();
     this.history.clear(this._snapshot());
@@ -107,6 +114,16 @@ class App {
   // --------------------------------------------------------------- Selection
   _onSelectionChange(items) {
     this.propertiesPanel.setSelection(items);
+    this._updateContextPad();
+  }
+
+  _updateContextPad() {
+    if (!this.canvas || !this.contextPad) return; // Canvas renders once during its own constructor, before we're fully wired up
+    if (this.canvas.isDragging) { this.contextPad.hide(); return; }
+    const el = this.canvas.getSingleSelectedElement();
+    if (!el) { this.contextPad.hide(); return; }
+    const anchor = this.canvas.canvasToScreen(el.x + el.w, el.y);
+    this.contextPad.show(el, anchor);
   }
 
   // ------------------------------------------------------------------ Toolbar

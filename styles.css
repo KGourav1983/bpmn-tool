@@ -201,6 +201,22 @@ body {
 }
 .statusbar-spacer { flex: 1 1 auto; }
 
+/* -------------------------------------------------------------- Context pad */
+.context-pad {
+  position: fixed; z-index: 800; display: flex; gap: 2px;
+  background: var(--panel-bg); border: 1px solid var(--border-strong); border-radius: 8px;
+  padding: 3px; box-shadow: 0 4px 14px rgba(0,0,0,.16);
+}
+.context-pad-btn {
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  background: none; border: none; border-radius: 5px; cursor: pointer; color: var(--text);
+}
+.context-pad-btn svg { width: 16px; height: 16px; }
+.context-pad-btn:hover { background: var(--accent); color: var(--accent-contrast); }
+.context-pad-connect { cursor: crosshair; }
+.context-pad-connect:hover { background: var(--accent); color: var(--accent-contrast); }
+.context-pad-del:hover { background: #d9483a; color: #ffffff; }
+
 /* -------------------------------------------------------------- Context menu */
 .context-menu {
   position: fixed; z-index: 1000; min-width: 180px;

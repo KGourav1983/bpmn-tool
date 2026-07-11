@@ -23,8 +23,17 @@ Any static server works (`npx serve`, VS Code "Live Server", etc.).
   Exclusive/Parallel/Inclusive Gateways, Data Object, Annotation, Pool /
   Swimlane, plus Sequence Flow, Message Flow and Association connectors.
 - **Direct manipulation**: drag shapes from the toolbox onto the canvas,
-  move and resize them, connect them with arrows, multi-select (shift-click
-  or rubber-band marquee), copy / cut / paste / duplicate, delete.
+  move and resize them, multi-select (shift-click or rubber-band marquee),
+  copy / cut / paste / duplicate, delete.
+- **Connecting shapes (bpmn-js style)**: select a shape and a small
+  **context pad** appears at its top-right corner — the same pattern used by
+  bpmn-js's `context-pad`/`connect`/`connection-preview` modules. Press and
+  drag from the pad's connect handle onto another shape to draw a Sequence
+  Flow live, with a preview line following your cursor. Hold **Alt** while
+  dragging for a Message Flow, or **Shift** for an Association. The pad also
+  has quick Duplicate and Delete buttons. (The palette's connection tools
+  still offer an explicit click-source/click-target alternative if you'd
+  rather pick the type up front.)
 - **Editing**: double-click any shape or connector to rename it inline.
 - **History**: unlimited-depth undo / redo (Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z).
 - **Canvas**: zoom in/out/fit-to-screen, pan (drag with the Pan tool or
@@ -57,6 +66,7 @@ bpmn-editor/
 │   ├── Storage.js               Save/open JSON, localStorage autosave
 │   ├── Export.js                PNG / SVG / PDF / print
 │   ├── ContextMenu.js           Right-click menu
+│   ├── ContextPad.js            Floating connect/duplicate/delete pad (bpmn-js-style)
 │   └── Shortcuts.js             Keyboard shortcut table + binder
 └── README.md
 ```
