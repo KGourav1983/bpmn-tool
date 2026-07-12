@@ -1,8 +1,8 @@
 /* =============================================================================
-   styles.css — BPMN Studio
-   Clean, "Microsoft Office"-style chrome: a dense ribbon-like toolbar, flat
-   panels, subtle borders instead of heavy shadows, a neutral palette with a
-   single accent color used sparingly for selection/focus states.
+   styles.css — BPMN Studio chrome
+   The diagram surface itself is rendered and styled by bpmn-js
+   (vendor/bpmn-js/*.css); this file only styles the surrounding app shell:
+   toolbar, sidebar, status bar, modal, and dark-mode chrome.
    ============================================================================= */
 
 :root {
@@ -24,17 +24,22 @@
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
 }
 
+/* NOTE ON DARK MODE: bpmn-js renders the diagram itself with standard BPMN
+   notation colors (white shapes, black strokes) per the spec's visual
+   language, and recoloring its internal SVG rendering is out of scope for
+   a wrapper app. "Dark chrome" therefore only re-themes the surrounding
+   toolbar/sidebar/status bar, not the diagram surface - the canvas stays a
+   light artboard, the same way most professional diagram tools keep the
+   drawing surface neutral regardless of app theme. */
 [data-theme="dark"] {
   --accent: #5c8dfa;
   --accent-contrast: #10131a;
   --bg: #1b1d22;
   --panel-bg: #21242b;
-  --canvas-bg: #14161b;
   --border: #33363e;
   --border-strong: #454852;
   --text: #e8e7e3;
   --text-muted: #9a9a94;
-  --grid-line: #262931;
 }
 
 * { box-sizing: border-box; }
@@ -99,7 +104,8 @@ body {
 }
 .tbtn:hover { background: var(--bg); border-color: var(--border); }
 .tbtn:active { background: var(--border); }
-.tbtn.active, .tbtn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+.tbtn:disabled { opacity: 0.4; cursor: default; }
+.tbtn:disabled:hover { background: transparent; border-color: transparent; }
 .tbtn-toggle { gap: 6px; cursor: pointer; }
 .tbtn-toggle input { accent-color: var(--accent); }
 
@@ -114,7 +120,6 @@ body {
   flex-direction: column;
   min-height: 0;
 }
-.sidebar-left { width: 216px; border-right: 1px solid var(--border); overflow-y: auto; }
 .sidebar-right { width: 280px; border-left: 1px solid var(--border); overflow-y: auto; }
 .sidebar-title {
   font-size: 12px; text-transform: uppercase; letter-spacing: .04em;
@@ -122,45 +127,21 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
-/* ------------------------------------------------------------------ Toolbox */
-.toolbox { padding: 10px; }
-.tb-group { margin-bottom: 14px; }
-.tb-group h3 {
-  font-size: 11px; text-transform: uppercase; letter-spacing: .05em;
-  color: var(--text-muted); margin: 0 0 6px 2px; font-weight: 600;
-}
-.tb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.tb-list { display: flex; flex-direction: column; gap: 6px; }
-
-.tb-item {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 8px 4px; font-size: 10.5px; text-align: center; line-height: 1.15;
-  background: var(--canvas-bg); border: 1px solid var(--border); border-radius: var(--radius);
-  cursor: grab; color: var(--text); font-family: inherit;
-}
-.tb-item:hover { border-color: var(--accent); }
-.tb-item:active { cursor: grabbing; }
-.tb-icon { width: 22px; height: 22px; color: var(--text); }
-.tb-item-flow { flex-direction: row; justify-content: flex-start; padding: 7px 8px; cursor: pointer; }
-.tb-item-flow .tb-icon { width: 24px; height: 16px; flex: 0 0 auto; }
-.tb-item-flow span { text-align: left; font-size: 11.5px; }
-.tb-item-flow.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--canvas-bg)); }
-
 /* ------------------------------------------------------------------- Canvas */
-.canvas-wrap { flex: 1 1 auto; position: relative; min-width: 0; background: var(--canvas-bg); }
-.canvas-container { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
-.canvas-container[data-tool="pan"] { cursor: grab; }
-.canvas-container[data-tool="connect"] { cursor: crosshair; }
-.bpmn-svg { display: block; background: var(--canvas-bg); }
-.node text.node-label { pointer-events: none; user-select: none; }
-.node.connect-hover .shape > * { stroke: var(--accent) !important; }
-.connection .hit-area { cursor: pointer; }
-.resize-handle { cursor: pointer; }
+.canvas-wrap { flex: 1 1 auto; position: relative; min-width: 0; background: #ffffff; }
+.canvas { position: absolute; inset: 0; }
+.canvas.grid-visible {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
 
 .canvas-hint {
   position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
   background: var(--panel-bg); border: 1px solid var(--border); border-radius: 999px;
   padding: 6px 14px; font-size: 12px; color: var(--text-muted); display: none; pointer-events: none;
+  z-index: 5;
 }
 .canvas-hint.visible { display: block; }
 
@@ -173,24 +154,15 @@ body {
 }
 .pp-field { display: block; margin-bottom: 10px; }
 .pp-field > span { display: block; font-size: 11.5px; color: var(--text-muted); margin-bottom: 4px; }
-.pp-field input[type="text"], .pp-field input[type="number"], .pp-field textarea, .pp-field select {
+.pp-field input[type="text"], .pp-field textarea {
   width: 100%; font-family: inherit; font-size: 12.5px; padding: 6px 8px;
-  border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-bg); color: var(--text);
+  border: 1px solid var(--border); border-radius: var(--radius); background: #fff; color: var(--text);
 }
 .pp-field textarea { resize: vertical; }
-.pp-field input[type="color"] { width: 100%; height: 30px; border: 1px solid var(--border); border-radius: var(--radius); padding: 2px; background: var(--canvas-bg); }
+.pp-field input[type="color"] { width: 100%; height: 30px; border: 1px solid var(--border); border-radius: var(--radius); padding: 2px; background: #fff; }
 .pp-readonly { color: var(--text-muted); background: var(--bg) !important; }
 .pp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-
-.pp-custom-props { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
-.pp-custom-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: var(--text-muted); margin-bottom: 8px; }
-.pp-add-prop {
-  border: 1px solid var(--border); background: var(--canvas-bg); border-radius: var(--radius);
-  font-size: 11px; padding: 3px 8px; cursor: pointer; color: var(--text);
-}
-.pp-custom-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-bottom: 6px; }
-.pp-custom-row input { font-size: 12px; padding: 5px 6px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--canvas-bg); color: var(--text); }
-.pp-remove-prop { border: 1px solid var(--border); background: var(--canvas-bg); border-radius: var(--radius); cursor: pointer; color: var(--text-muted); width: 26px; }
+.pp-note { font-size: 11px; color: var(--text-muted); line-height: 1.5; margin-top: 4px; }
 
 /* ------------------------------------------------------------------ Status bar */
 .statusbar {
@@ -201,47 +173,9 @@ body {
 }
 .statusbar-spacer { flex: 1 1 auto; }
 
-/* -------------------------------------------------------------- Context pad */
-.context-pad {
-  position: fixed; z-index: 800; display: flex; gap: 2px;
-  background: var(--panel-bg); border: 1px solid var(--border-strong); border-radius: 8px;
-  padding: 3px; box-shadow: 0 4px 14px rgba(0,0,0,.16);
-}
-.context-pad-btn {
-  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
-  background: none; border: none; border-radius: 5px; cursor: pointer; color: var(--text);
-}
-.context-pad-btn svg { width: 16px; height: 16px; }
-.context-pad-btn:hover { background: var(--accent); color: var(--accent-contrast); }
-.context-pad-connect { cursor: crosshair; }
-.context-pad-connect:hover { background: var(--accent); color: var(--accent-contrast); }
-.context-pad-del:hover { background: #d9483a; color: #ffffff; }
-
-/* -------------------------------------------------------------- Context menu */
-.context-menu {
-  position: fixed; z-index: 1000; min-width: 180px;
-  background: var(--panel-bg); border: 1px solid var(--border-strong); border-radius: var(--radius);
-  box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 4px; font-size: 12.5px;
-}
-.context-menu-item {
-  display: block; width: 100%; text-align: left; padding: 7px 10px; background: none; border: none;
-  border-radius: 4px; cursor: pointer; color: var(--text); font-family: inherit; font-size: inherit;
-}
-.context-menu-item:hover:not(:disabled) { background: var(--accent); color: var(--accent-contrast); }
-.context-menu-item:disabled { color: var(--text-muted); cursor: default; }
-.context-menu-sep { height: 1px; background: var(--border); margin: 4px 2px; }
-
-/* --------------------------------------------------------------- Label editor */
-.label-editor-overlay { position: fixed; z-index: 500; }
-.label-editor-input {
-  font-family: inherit; font-size: 13px; padding: 4px 6px; text-align: center;
-  border: 1.5px solid var(--accent); border-radius: 4px; background: var(--canvas-bg); color: var(--text);
-  resize: none; min-width: 80px;
-}
-
 /* ---------------------------------------------------------------------- Modal */
 .modal { position: fixed; inset: 0; background: rgba(20,18,15,.4); display: flex; align-items: center; justify-content: center; z-index: 900; }
-.modal-panel { width: 420px; max-height: 80vh; overflow-y: auto; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.modal-panel { width: 440px; max-height: 80vh; overflow-y: auto; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
 .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
 .modal-header h2 { margin: 0; font-size: 15px; }
 .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted); line-height: 1; }
@@ -250,15 +184,10 @@ body {
 .shortcut-row kbd { font-family: ui-monospace, monospace; background: var(--bg); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; font-size: 11px; }
 
 /* ------------------------------------------------------------------ Responsive */
-@media (max-width: 860px) {
-  .sidebar-left { width: 168px; }
-  .sidebar-right { width: 220px; }
-  .tb-grid { grid-template-columns: 1fr; }
-}
 @media (max-width: 620px) {
   .sidebar-right { display: none; }
 }
 
-/* Respect reduced-motion preferences: no animation is used, but keep this
-   guard for future additions. */
-@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+/* NEVER hide or cover bpmn-js's required attribution watermark
+   (.bjs-powered-by) - this is a license condition, not a style choice. */
+.bjs-powered-by { z-index: 20 !important; }

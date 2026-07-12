@@ -1,13 +1,17 @@
-# BPMN Studio
+# BPMN Studio (built on bpmn-js)
 
-A modern, fully client-side BPMN 2.0-style diagram editor. No backend, no
-build step — open `index.html` in a browser and start diagramming.
+A BPMN 2.0 diagram editor. The diagramming engine is the real **bpmn-js
+v18.16.0** toolkit (bpmn.io / Camunda, MIT licensed) — this app is a thin
+shell around it: a custom toolbar, a lightweight properties panel, file
+save/open, and export, wired to bpmn-js's public APIs. The palette,
+context-pad drag-to-connect, direct-edit labeling, move/resize, undo/redo,
+copy/paste, and keyboard shortcuts are all bpmn-js's own battle-tested
+features — none of that is reimplemented here.
 
 ## Quick start
 
-Because the app uses native ES modules (`<script type="module">`), open it
-through a local web server rather than a `file://` URL (browsers block
-module imports over `file://`):
+Everything is static files; open it through a local web server (bpmn-js is
+loaded as a module-ish bundle and browsers block some of this over `file://`):
 
 ```bash
 cd bpmn-editor
@@ -15,120 +19,114 @@ python3 -m http.server 8000
 # then visit http://localhost:8000
 ```
 
-Any static server works (`npx serve`, VS Code "Live Server", etc.).
+## Fully offline
 
-## Features
-
-- **Toolbox**: Start/End/Intermediate Events, Task/User Task/Service Task,
-  Exclusive/Parallel/Inclusive Gateways, Data Object, Annotation, Pool /
-  Swimlane, plus Sequence Flow, Message Flow and Association connectors.
-- **Direct manipulation**: drag shapes from the toolbox onto the canvas,
-  move and resize them, multi-select (shift-click or rubber-band marquee),
-  copy / cut / paste / duplicate, delete.
-- **Connecting shapes (bpmn-js style)**: select a shape and a small
-  **context pad** appears at its top-right corner — the same pattern used by
-  bpmn-js's `context-pad`/`connect`/`connection-preview` modules. Press and
-  drag from the pad's connect handle onto another shape to draw a Sequence
-  Flow live, with a preview line following your cursor. Hold **Alt** while
-  dragging for a Message Flow, or **Shift** for an Association. The pad also
-  has quick Duplicate and Delete buttons. (The palette's connection tools
-  still offer an explicit click-source/click-target alternative if you'd
-  rather pick the type up front.)
-- **Editing**: double-click any shape or connector to rename it inline.
-- **History**: unlimited-depth undo / redo (Ctrl/Cmd+Z / Ctrl/Cmd+Shift+Z).
-- **Canvas**: zoom in/out/fit-to-screen, pan (drag with the Pan tool or
-  scroll), grid with snap-to-grid, live alignment guides while dragging,
-  optional dark mode, right-click context menu, full keyboard shortcut set
-  (see the in-app Help button).
-- **Persistence**: save/open diagrams as JSON, automatic autosave to
-  `localStorage` every 15 seconds and on tab close.
-- **Export**: PNG, SVG, PDF (via jsPDF, with a print-based fallback if the
-  CDN is unreachable), and direct printing.
-- **Properties panel**: name, description, ID, arbitrary custom
-  key/value properties, fill/border/text color, font size, border style.
+Every dependency is vendored locally under `vendor/` — the bpmn-js engine,
+its stylesheets, its icon font, and jsPDF (used for PDF export). Nothing is
+fetched from a CDN. Once the files are on disk, `python3 -m http.server`
+(or any static server) is all you need — no internet connection required
+at any point, including for New/Open/Save/Export/Print.
 
 ## Project structure
 
 ```
 bpmn-editor/
-├── index.html                 Page shell: toolbar, toolbox, canvas, panel
-├── styles.css                 All styling (light + dark themes)
-├── app.js                     App bootstrap: wires every module together
-├── modules/
-│   ├── Element.js              Node data model (events, tasks, gateways...)
-│   ├── Connection.js           Edge data model (flows/associations)
-│   ├── Diagram.js              Collection of elements + connections
-│   ├── Shapes.js                SVG rendering for each node type
-│   ├── Canvas.js                Interaction: drag, resize, connect, pan/zoom
-│   ├── Toolbox.js               Left palette (drag source)
-│   ├── PropertiesPanel.js       Right panel (form bound to selection)
-│   ├── History.js               Undo / redo (snapshot based)
-│   ├── Storage.js               Save/open JSON, localStorage autosave
-│   ├── Export.js                PNG / SVG / PDF / print
-│   ├── ContextMenu.js           Right-click menu
-│   ├── ContextPad.js            Floating connect/duplicate/delete pad (bpmn-js-style)
-│   └── Shortcuts.js             Keyboard shortcut table + binder
+├── index.html                       Page shell + loads the vendored bundles
+├── styles.css                       App chrome only (toolbar/sidebar/status bar/dark mode)
+├── app.js                           Wires the toolbar/properties panel to bpmn-js's APIs
+├── vendor/
+│   ├── bpmn-js/
+│   │   ├── bpmn-modeler.js           bpmn-js v18.16.0 production UMD bundle (unmodified)
+│   │   ├── bpmn-js.css, diagram-js.css   bpmn-js's own stylesheets (unmodified)
+│   │   ├── bpmn-font-embedded.css    Icon font for the palette/context-pad (unmodified)
+│   │   └── LICENSE                   bpmn-js's MIT license + watermark clause
+│   └── jspdf/
+│       ├── jspdf.umd.min.js          jsPDF v2.5.1 UMD bundle (unmodified), used for PDF export
+│       └── LICENSE
 └── README.md
 ```
 
-## Architecture notes
+`vendor/bpmn-js/*` and `vendor/jspdf/*` are exactly the files published in
+each package's npm `dist/` folder — nothing there has been patched or altered.
 
-- **Data vs. rendering are separate.** `BpmnElement` / `BpmnConnection` /
-  `Diagram` are plain, serializable objects with no DOM references. `Canvas`
-  reads that model and produces SVG; `Shapes.js` knows how to draw each
-  BPMN symbol. This is what makes JSON save/load and undo/redo simple:
-  they just snapshot/restore the model.
-- **Undo/redo is snapshot-based**, not command-based. `History` stores full
-  JSON snapshots of the diagram. This trades a little memory for a lot of
-  reliability — every mutation, no matter where it originates (drag, resize,
-  properties panel, paste), is automatically undoable without hand-written
-  inverse operations.
-- **Connections are computed, not stored as fixed lines.** A connection only
-  stores `sourceId`/`targetId`; `Canvas._edgeAnchor()` recalculates the
-  actual arrow endpoints against the live geometry of both shapes on every
-  render, so moving a shape automatically keeps its arrows attached.
+## What bpmn-js gives you out of the box
 
-## Extending the app
+- **Palette** (left side of the canvas): every BPMN 2.0 element - events,
+  tasks, gateways, data objects, groups, pools/lanes.
+- **Context pad**: select a shape, a small pad of icons appears next to it.
+  Drag from its connect handle to another shape to draw a sequence flow
+  live - the same interaction bpmn-js has shipped for years.
+- **Direct editing**: double-click any shape or connector to rename it.
+- **Move / resize / bendpoints**, multi-select (shift-click or rubber-band).
+- **Undo/redo, copy/cut/paste/duplicate, delete** - native `commandStack`
+  and `copyPaste` modules. Note: duplicate and paste attach the copy to
+  your cursor for interactive placement (exactly like dragging a palette
+  item) rather than dropping it in place instantly - click where you want
+  it, or press Escape to cancel. The app shows a hint bubble while this is
+  active.
+- **Snap-to-grid** while dragging (bpmn-js's `grid-snapping` module). The
+  visible grid lines are a CSS background this app adds for visual
+  reference; the actual snapping logic is bpmn-js's own.
+- **Keyboard shortcuts**: Ctrl/Cmd+Z/Y, C/X/V, D, A, Delete, scroll-to-pan,
+  Ctrl+scroll-to-zoom, all bound natively once you've clicked the canvas
+  once (click gives it focus, same as any bpmn-js app).
 
-- **Add a new node type**: add an entry to `ELEMENT_DEFAULTS` and
-  `ELEMENT_LABELS` in `modules/Element.js`, add its SVG in
-  `buildShape()`/`labelAnchor()` in `modules/Shapes.js`, and add a toolbox
-  icon/button in `modules/Toolbox.js`.
-- **Add a new connector type**: add it to `CONNECTION_STYLES` in
-  `modules/Connection.js` and to the `CONNECTION_ITEMS` list in
-  `modules/Toolbox.js`.
-- **Add a new property field**: extend the form markup in
-  `modules/PropertiesPanel.js`; it already writes back to
-  `item.style.*` / `item.*` generically via `data-k` paths.
-- **Add a keyboard shortcut**: add an entry to `SHORTCUTS` in
-  `modules/Shortcuts.js` and a matching handler in `bindShortcuts()`/`App`.
+## What this app adds on top
+
+- **Toolbar**: New / Open / Save (.bpmn XML) / Undo / Redo / Cut / Copy /
+  Paste / Duplicate / Delete / Zoom / Export PNG / Export SVG / Export PDF
+  / Print / dark chrome toggle / grid visibility toggle - buttons wired to
+  bpmn-js's `editorActions`, `canvas`, `saveXML`, and `saveSVG` services.
+- **Properties panel**: Name, Description (stored as a real
+  `bpmn:documentation` element), ID (read-only), fill/border color - via
+  `modeling.updateLabel`, `modeling.updateModdleProperties`, and
+  `modeling.setColor`, all standard bpmn-js modeling APIs.
+- **Persistence**: Save/Open as standards-compliant `.bpmn` (BPMN 2.0 XML) -
+  openable in Camunda Modeler or any other BPMN 2.0 tool, not just this
+  app. Autosaves the XML to `localStorage` every 15 seconds.
+- **Export**: PNG and PDF are rasterized from bpmn-js's own `saveSVG()`
+  output; SVG is bpmn-js's output downloaded directly; Print opens a
+  print-formatted view of the same SVG.
+
+## A license condition to know about
+
+bpmn-js is MIT licensed with one added condition: the small "bpmn.io"
+watermark it draws in the bottom-right of the canvas **must stay visible
+and un-obscured**. This app's CSS deliberately never hides or covers
+`.bjs-powered-by` - don't remove that in your own modifications without
+checking the license in `vendor/bpmn-js/LICENSE` first.
 
 ## Keyboard shortcuts
 
 | Shortcut | Action |
 |---|---|
-| Ctrl/Cmd + Z | Undo |
-| Ctrl/Cmd + Shift + Z (or Ctrl+Y) | Redo |
+| Ctrl/Cmd + Z / Shift+Z | Undo / Redo |
 | Ctrl/Cmd + C / X / V | Copy / Cut / Paste |
-| Ctrl/Cmd + D | Duplicate selection |
+| Ctrl/Cmd + D | Duplicate selection (click to place) |
 | Ctrl/Cmd + A | Select all |
-| Ctrl/Cmd + S | Save as JSON |
-| Ctrl/Cmd + O | Open JSON |
 | Delete / Backspace | Delete selection |
-| Ctrl/Cmd + "+" / "-" / "0" | Zoom in / out / fit to screen |
-| Escape | Cancel current tool, close menus, deselect |
+| Ctrl/Cmd + S / O | Save / Open .bpmn file |
+| Scroll / Ctrl+Scroll | Pan / Zoom |
+| Double-click a shape | Edit its label |
+| Drag from a shape's context pad | Draw a connection |
 
-## Browser support
+## Extending
 
-Tested on latest Chromium-based browsers. Requires ES module support
-(all evergreen browsers). PDF export gracefully degrades to a
-print-to-PDF flow if the jsPDF CDN script is blocked or offline.
+Since the engine is bpmn-js itself, most extension points are bpmn-js's
+own, documented at https://github.com/bpmn-io/bpmn-js - e.g. custom palette
+entries, custom properties via a `moddle` extension, or additional modules
+passed as `additionalModules` when constructing `BpmnJS`. This app's own
+code (`app.js`) only needs changes for chrome-level features (new toolbar
+buttons, export formats, panel fields).
 
 ## Known limitations
 
-- PDF export quality depends on the optional jsPDF CDN dependency; without
-  it, PDF export opens a print dialog instead.
-- Swimlanes are rendered as a single labeled pool with one header lane
-  rather than multiple independently-editable lanes.
-- There is no server-side collaboration/multi-user support — this is a
-  single-user, client-only tool by design.
+- PDF export uses the vendored jsPDF; if that file is ever missing or fails
+  to load for some reason, PDF export automatically falls back to opening a
+  print dialog instead.
+- The properties panel is intentionally minimal (name/description/id/color).
+  For a full-featured BPMN properties editor (execution listeners, forms,
+  connectors, etc.) the standard pairing is Camunda's
+  `@bpmn-io/properties-panel` + `bpmn-js-properties-panel` packages, which
+  aren't included here to keep this a dependency-light, no-build-step app.
+- No server-side collaboration - this is a single-user, client-only tool.

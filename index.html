@@ -3,11 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BPMN Studio — Diagram Editor</title>
+<title>BPMN Studio — built on bpmn-js</title>
+
+<!-- bpmn-js (bpmn.io / Camunda) - vendored locally, MIT licensed.
+     NOTE: the license requires the small "bpmn.io" watermark bpmn-js draws
+     in the bottom-right of the canvas to remain visible and un-obscured.
+     Do not hide or cover .bjs-powered-by. See vendor/bpmn-js/LICENSE. -->
+<link rel="stylesheet" href="vendor/bpmn-js/diagram-js.css">
+<link rel="stylesheet" href="vendor/bpmn-js/bpmn-js.css">
+<link rel="stylesheet" href="vendor/bpmn-js/bpmn-font-embedded.css">
 <link rel="stylesheet" href="styles.css">
-<!-- jsPDF is optional: used for higher-quality PDF export. If it fails to
-     load (e.g. offline), Export.js falls back to a print-to-PDF flow. -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+
+<!-- jsPDF - vendored locally for offline use (MIT licensed). Used for
+     higher-quality PDF export. -->
+<script src="vendor/jspdf/jspdf.umd.min.js" defer></script>
+<script src="vendor/bpmn-js/bpmn-modeler.js" defer></script>
 </head>
 <body>
 <div id="app" class="app">
@@ -25,8 +35,8 @@
 
     <div class="toolbar-group">
       <button class="tbtn" data-action="new" title="New diagram">New</button>
-      <button class="tbtn" data-action="open" title="Open JSON (Ctrl+O)">Open</button>
-      <button class="tbtn" data-action="save" title="Save as JSON (Ctrl+S)">Save</button>
+      <button class="tbtn" data-action="open" title="Open .bpmn/.xml (Ctrl+O)">Open</button>
+      <button class="tbtn" data-action="save" title="Save as .bpmn (Ctrl+S)">Save</button>
     </div>
 
     <div class="toolbar-sep"></div>
@@ -49,13 +59,6 @@
     <div class="toolbar-sep"></div>
 
     <div class="toolbar-group">
-      <button class="tbtn" data-tool="select" title="Select tool">↖ Select</button>
-      <button class="tbtn" data-tool="pan" title="Pan tool">✋ Pan</button>
-    </div>
-
-    <div class="toolbar-sep"></div>
-
-    <div class="toolbar-group">
       <button class="tbtn" data-action="zoomOut" title="Zoom out (Ctrl+-)">−</button>
       <span class="zoom-readout" id="zoomReadout">100%</span>
       <button class="tbtn" data-action="zoomIn" title="Zoom in (Ctrl++)">+</button>
@@ -65,8 +68,9 @@
     <div class="toolbar-sep"></div>
 
     <div class="toolbar-group">
-      <label class="tbtn tbtn-toggle"><input type="checkbox" id="toggleGrid" checked> Grid</label>
-      <label class="tbtn tbtn-toggle"><input type="checkbox" id="toggleSnap" checked> Snap</label>
+      <label class="tbtn tbtn-toggle" title="bpmn-js snaps to an invisible grid automatically while dragging">
+        <input type="checkbox" id="toggleGrid" checked> Grid
+      </label>
     </div>
 
     <div class="toolbar-sep"></div>
@@ -81,7 +85,7 @@
     <div class="toolbar-spacer"></div>
 
     <div class="toolbar-group">
-      <label class="tbtn tbtn-toggle"><input type="checkbox" id="toggleDark"> Dark mode</label>
+      <label class="tbtn tbtn-toggle"><input type="checkbox" id="toggleDark"> Dark chrome</label>
       <button class="tbtn" data-action="help" title="Keyboard shortcuts">Help</button>
     </div>
   </header>
@@ -89,18 +93,13 @@
   <!-- ============================== MAIN BODY =============================== -->
   <div class="body">
 
-    <!-- LEFT: Toolbox -->
-    <aside class="sidebar sidebar-left" aria-label="Element toolbox">
-      <div id="toolbox" class="toolbox"></div>
-    </aside>
-
-    <!-- CENTER: Canvas -->
+    <!-- CENTER: bpmn-js attaches its own palette + context pad inside this element -->
     <main class="canvas-wrap">
-      <div id="canvasContainer" class="canvas-container" data-tool="select"></div>
+      <div id="canvas" class="canvas grid-visible"></div>
       <div class="canvas-hint" id="canvasHint"></div>
     </main>
 
-    <!-- RIGHT: Properties -->
+    <!-- RIGHT: lightweight custom properties panel, backed by bpmn-js's real model -->
     <aside class="sidebar sidebar-right" aria-label="Properties panel">
       <h2 class="sidebar-title">Properties</h2>
       <div id="properties" class="properties"></div>
@@ -109,15 +108,10 @@
   </div>
 
   <footer class="statusbar">
-    <span id="statusMessage">Ready</span>
+    <span id="statusMessage">Loading bpmn-js…</span>
     <span class="statusbar-spacer"></span>
-    <span id="elementCount">0 elements · 0 connections</span>
+    <span id="elementCount"></span>
   </footer>
-</div>
-
-<!-- Inline label editor overlay (positioned over the SVG on double-click) -->
-<div id="labelEditorOverlay" class="label-editor-overlay" style="display:none;">
-  <textarea id="labelEditorInput" class="label-editor-input"></textarea>
 </div>
 
 <!-- Help / shortcuts modal -->
